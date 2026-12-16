@@ -2,93 +2,445 @@
 
 
 
+
+import streamlit as st
+
+# ==========================================
+# MINOTRA OPTIONS PRO - VERSION 0.4
+# ==========================================
+
+st.set_page_config(
+    page_title="MINOTRA OPTIONS PRO",
+    page_icon="📈",
+    layout="wide"
+)
+
+st.title("📈 MINOTRA OPTIONS PRO")
+st.caption(
+    "Indian Options & Cash-Futures Arbitrage Calculator | Version 0.4"
+)
+
+st.warning(
+    "PAPER TRADING ONLY — No live market data or real orders. "
+    "All prices, charges and margins must be verified independently."
+)
+
+capital = st.number_input(
+    "Available trading capital (₹)",
+    min_value=10000.0,
+    value=500000.0,
+    step=10000.0
+)
+
+tab1, tab2, tab3, tab4 = st.tabs([
+    "Cash-Futures Arbitrage",
+    "Options P&L",
+    "Risk Management",
+    "Opportunity Ranking"
+])
+
+# ==========================================
+# 1. CASH-FUTURES ARBITRAGE
+# ==========================================
+
+with tab1:
+
+    st.header("Cash-Futures Arbitrage")
+
+    market = st.selectbox(
+        "Market",
+        ["Stock Futures", "NIFTY Basket", "BANK NIFTY Basket"]
+    )
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        spot = st.number_input(
+            "Cash / basket buy value per unit (₹)",
+            min_value=0.0,
+            value=1000.0
+        )
+
+        future = st.number_input(
+            "Equivalent futures sell value per unit (₹)",
+            min_value=0.0,
+            value=1010.0
+        )
+
+        quantity = st.number_input(
+            "Quantity / basket units",
+            min_value=1,
+            value=1
+        )
+
+        days = st.number_input(
+            "Expected holding days",
+            min_value=1,
+            value=7
+        )
+
+    with col2:
+        funding_rate = st.number_input(
+            "Annual funding rate (%)",
+            min_value=0.0,
+            value=8.0
+        )
+
+        margin_percent = st.number_input(
+            "Estimated futures margin required (%)",
+            min_value=0.0,
+            max_value=100.0,
+            value=20.0
+        )
+
+        charges = st.number_input(
+            "Total estimated round-trip charges and slippage (₹)",
+            min_value=0.0,
+            value=200.0
+        )
+
+        dividend = st.number_input(
+            "Expected total dividend / cash adjustment (₹)",
+            min_value=0.0,
+            value=0.0
+        )
+
+    if st.button("Calculate Arbitrage", key="arb_calc"):
+
+        if spot <= 0 or future <= 0:
+            st.error("Enter valid cash and futures prices.")
+
+        else:
+            cash_value = spot * quantity
+            futures_value = future * quantity
+
+            gross = (future - spot) * quantity
+
+            funding = (
+                cash_value * funding_rate / 100 * days / 365
+            )
+
+            net = gross - funding - charges + dividend
+
+            futures_margin = (
+                futures_value * margin_percent / 100
+            )
+
+            total_capital = cash_value + futures_margin
+
+            st.subheader("Arbitrage Results")
+
+            c1, c2 = st.columns(2)
+
+            with c1:
+                st.metric("Gross spread", f"₹{gross:,.2f}")
+                st.metric("Funding cost", f"₹{funding:,.2f}")
+                st.metric("Estimated net profit", f"₹{net:,.2f}")
+
+            with c2:
+                st.metric(
+                    "Estimated futures margin",
+                    f"₹{futures_margin:,.2f}"
+                )
+
+                st.metric(
+                    "Total estimated capital required",
+                    f"₹{total_capital:,.2f}"
+                )
+
+            if total_capital > 0:
+                roi = net / total_capital * 100
+                annualised = roi * 365 / days
+
+                st.metric(
+                    "Return on total capital",
+                    f"{roi:.3f}%"
+                )
+
+                st.metric(
+                    "Indicative simple annualised return",
+                    f"{annualised:.2f}%"
+                )
+
+            if total_capital > capital:
+                st.error(
+                    "Required capital exceeds your available capital. "
+                    "Do not treat this trade as feasible."
+                )
+
+            elif net > 0:
+                st.success(
+                    "Positive estimated return. Verify prices, "
+                    "charges, margin and execution risks."
+                )
+
+            else:
+                st.error("Estimated net return is not positive.")
+
+            if market == "Stock Futures":
+                st.warning(
+                    "Stock futures may involve physical settlement "
+                    "at expiry. Check delivery obligations and "
+                    "broker margin requirements."
+                )
+
+            else:
+                st.info(
+                    "Index basket results are estimates. Include "
+                    "basket tracking, rebalancing and execution costs."
+                )
+
+            st.caption(
+                "The margin percentage is your estimate, not a "
+                "live Zerodha margin quote."
+            )
+
+# ==========================================
+# 2. OPTIONS P&L CALCULATOR
+# ==========================================
+
+with tab2:
+
+    st.header("Options P&L Calculator")
+
+    option_type = st.selectbox(
+        "Option position",
+        ["Buy CE", "Buy PE", "Sell CE", "Sell PE"]
+    )
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        entry = st.number_input(
+            "Option entry premium (₹)",
+            min_value=0.0,
+            value=100.0
+        )
+
+        exit_price = st.number_input(
+            "Expected exit premium (₹)",
+            min_value=0.0,
+            value=120.0
+        )
+
+        lots = st.number_input(
+            "Number of lots",
+            min_value=1,
+            value=1
+        )
+
+    with col2:
+        lot_size = st.number_input(
+            "Quantity per lot",
+            min_value=1,
+            value=65
+        )
+
+        option_charges = st.number_input(
+            "Estimated total charges (₹)",
+            min_value=0.0,
+            value=100.0
+        )
+
+    if st.button("Calculate Options P&L", key="options_calc"):
+
+        total_quantity = lots * lot_size
+
+        if option_type.startswith("Buy"):
+            gross_pnl = (
+                exit_price - entry
+            ) * total_quantity
+
+        else:
+            gross_pnl = (
+                entry - exit_price
+            ) * total_quantity
+
+        net_pnl = gross_pnl - option_charges
+
+        st.subheader("Options Results")
+
+        c1, c2 = st.columns(2)
+
+        with c1:
+            st.metric("Gross P&L", f"₹{gross_pnl:,.2f}")
+
+        with c2:
+            st.metric("Estimated net P&L", f"₹{net_pnl:,.2f}")
+
+        if net_pnl > 0:
+            st.success("Estimated profit")
+        else:
+            st.error("Estimated loss")
+
+        st.info(
+            f"Total quantity: {total_quantity}. "
+            "This calculator does not model Greeks, "
+            "volatility changes or margin."
+        )
+
+# ==========================================
+# 3. RISK MANAGEMENT
+# ==========================================
+
+with tab3:
+
+    st.header("Risk Management")
+
+    risk_percent = st.slider(
+        "Maximum planned risk per trade (%)",
+        min_value=0.25,
+        max_value=3.0,
+        value=1.0,
+        step=0.25
+    )
+
+    risk_amount = capital * risk_percent / 100
+
+    st.metric(
+        "Maximum planned risk per trade",
+        f"₹{risk_amount:,.2f}"
+    )
+
+    daily_percent = st.slider(
+        "Maximum daily loss limit (%)",
+        min_value=0.5,
+        max_value=3.0,
+        value=1.5,
+        step=0.25
+    )
+
+    daily_limit = capital * daily_percent / 100
+
+    st.metric(
+        "Maximum planned daily loss",
+        f"₹{daily_limit:,.2f}"
+    )
+
+    st.warning(
+        "These are planning limits, not guaranteed stop-losses. "
+        "Gaps, slippage and execution failures can cause larger losses."
+    )
+
 # ==========================================
 # 4. ARBITRAGE OPPORTUNITY RANKING
 # ==========================================
 
-st.divider()
-st.header("4. Arbitrage Opportunity Ranking")
+with tab4:
 
-st.info(
-    "Manual-input comparison only. No live NSE or Zerodha data is connected."
-)
+    st.header("Arbitrage Opportunity Ranking")
 
-opportunities = []
+    st.info(
+        "Enter up to five opportunities manually. "
+        "The software ranks them using estimated return on capital."
+    )
 
-for i in range(1, 6):
-    with st.expander(f"Opportunity {i}", expanded=(i == 1)):
-        name = st.text_input(
-            "Stock / Index name",
-            value="",
-            key=f"rank_name_{i}"
+    opportunities = []
+
+    for i in range(1, 6):
+
+        with st.expander(
+            f"Opportunity {i}",
+            expanded=(i == 1)
+        ):
+
+            name = st.text_input(
+                "Stock / Index name",
+                key=f"rank_name_{i}"
+            )
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+                gross = st.number_input(
+                    "Expected gross profit (₹)",
+                    min_value=0.0,
+                    value=0.0,
+                    key=f"rank_gross_{i}"
+                )
+
+                costs = st.number_input(
+                    "Total charges and funding (₹)",
+                    min_value=0.0,
+                    value=0.0,
+                    key=f"rank_costs_{i}"
+                )
+
+            with col2:
+                deployed = st.number_input(
+                    "Total capital deployed (₹)",
+                    min_value=0.0,
+                    value=0.0,
+                    key=f"rank_capital_{i}"
+                )
+
+                holding_days = st.number_input(
+                    "Expected holding days",
+                    min_value=1,
+                    value=7,
+                    key=f"rank_days_{i}"
+                )
+
+            if name.strip() and deployed > 0:
+
+                net = gross - costs
+
+                roi = net / deployed * 100
+
+                annualised = roi * 365 / holding_days
+
+                opportunities.append({
+                    "Opportunity": name,
+                    "Net Profit (₹)": round(net, 2),
+                    "Capital (₹)": round(deployed, 2),
+                    "Return (%)": round(roi, 3),
+                    "Holding Days": holding_days,
+                    "Annualised (%)": round(annualised, 2)
+                })
+
+    if opportunities:
+
+        ranked = sorted(
+            opportunities,
+            key=lambda x: x["Return (%)"],
+            reverse=True
         )
 
-        col1, col2 = st.columns(2)
+        st.subheader("Ranked Opportunities")
 
-        with col1:
-            gross = st.number_input(
-                "Expected gross profit (₹)",
-                min_value=0.0,
-                value=0.0,
-                key=f"rank_gross_{i}"
-            )
+        st.dataframe(
+            ranked,
+            use_container_width=True
+        )
 
-            costs = st.number_input(
-                "Total charges and funding (₹)",
-                min_value=0.0,
-                value=0.0,
-                key=f"rank_costs_{i}"
-            )
+        best = ranked[0]
 
-        with col2:
-            deployed = st.number_input(
-                "Total capital deployed (₹)",
-                min_value=0.0,
-                value=0.0,
-                key=f"rank_capital_{i}"
-            )
+        st.success(
+            f"Highest estimated return: "
+            f"{best['Opportunity']} "
+            f"({best['Return (%)']}%)"
+        )
 
-            days = st.number_input(
-                "Expected holding days",
-                min_value=1,
-                value=7,
-                key=f"rank_days_{i}"
-            )
+        st.warning(
+            "The ranking is based entirely on manual inputs. "
+            "A high estimated return does not mean a safe or "
+            "guaranteed opportunity."
+        )
 
-        if name.strip() and deployed > 0:
-            net = gross - costs
-            roi = (net / deployed) * 100
-            annualised = roi * 365 / days
+    else:
 
-            opportunities.append({
-                "Opportunity": name,
-                "Net Profit (₹)": round(net, 2),
-                "Capital (₹)": round(deployed, 2),
-                "Return (%)": round(roi, 3),
-                "Days": days,
-                "Annualised (%)": round(annualised, 2)
-            })
+        st.write(
+            "Enter an opportunity name and deployed capital "
+            "to see the ranking."
+        )
 
-if opportunities:
-    ranked = sorted(
-        opportunities,
-        key=lambda x: x["Return (%)"],
-        reverse=True
-    )
+# ==========================================
+# FOOTER
+# ==========================================
 
-    st.subheader("Ranked Opportunities")
-    st.dataframe(ranked, use_container_width=True)
+st.divider()
 
-    best = ranked[0]
-
-    st.success(
-        f"Highest estimated return: {best['Opportunity']} "
-        f"({best['Return (%)']}%)"
-    )
-
-    st.warning(
-        "Ranking is based on your inputs, not verified market prices. "
-        "Check execution costs, margin, liquidity and settlement risk."
-    )
-else:
-    st.write("Enter at least one opportunity to see the ranking.")
+st.caption(
+    "MINOTRA OPTIONS PRO | Version 0.4 | "
+    "Educational calculator - paper trading only"
+)
