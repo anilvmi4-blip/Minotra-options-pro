@@ -38,11 +38,14 @@ try:
         f"[Login securely to Zerodha]({kite.login_url()})"
     )
 
-    request_token = st.text_input(
-        "Enter Zerodha request token"
-    )
+    request_token = st.query_params.get("request_token", "")
 
-    if st.button("Connect and Verify Zerodha"):
+if request_token:
+    st.success("Zerodha authorisation received!")
+else:
+    st.info("Please log in to Zerodha first.")
+
+if st.button("Connect and Verify Zerodha"):
         if request_token.strip():
             try:
                 data = kite.generate_session(
