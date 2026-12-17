@@ -96,14 +96,23 @@ if st.session_state.kite_access_token:
         except Exception as e:
             st.error(f"Market data error: {e}")
  
-# ===== OPTIONS CHAIN CONTRACT SCANNER =====
+
+# ===== LIVE OPTIONS CHAIN SCANNER =====
+
 if st.session_state.kite_access_token:
-    st.subheader("NIFTY / BANK NIFTY Options Scanner")
+    st.subheader("NIFTY / BANK NIFTY Live Options Scanner")
 
     underlying = st.selectbox(
         "Select Index",
-        ["NIFTY", "BANKNIFTY"]
+        ["NIFTY", "BANKNIFTY"],
+        key="live_option_index"
     )
+
+    if "option_contracts" not in st.session_state:
+        st.session_state.option_contracts = []
+
+    if "option_oi_snapshot" not in st.session_state:
+        st.session_state.option_oi_snapshot = {}
 
     if st.button("Load Options Contracts"):
         try:
@@ -116,53 +125,129 @@ if st.session_state.kite_access_token:
                 and item["instrument_type"] in ["CE", "PE"]
             ]
 
-            contracts.sort(
-                key=lambda x: (
-                    x["expiry"],
-                    x["strike"],
-                    x["instrument_type"]
-                )
-            )
-
             st.session_state.option_contracts = contracts
-
             st.success(
                 f"Loaded {len(contracts)} contracts for {underlying}"
             )
 
         except Exception as e:
-            st.error(f"Options data error: {e}")
+            st.error(f"Contract loading error: {e}")
 
-    if "option_contracts" in st.session_state:
-        contracts = st.session_state.option_contracts
+    contracts = st.session_state.option_contracts
 
-        if contracts:
-            expiry_dates = sorted(
-                set(str(x["expiry"]) for x in contracts)
-            )
+    if contracts:
+        expiry_dates = sorted(
+            set(str(x["expiry"]) for x in contracts)
+        )
 
-            selected_expiry = st.selectbox(
-                "Select Expiry",
-                expiry_dates
-            )
+        selected_expiry = st.selectbox(
+            "Select Expiry",
+            expiry_dates,
+            key="live_option_expiry"
+        )
 
-            filtered = [
-                x for x in contracts
-                if str(x["expiry"]) == selected_expiry
-            ]
+        filtered = [
+            x for x in contracts
+            if str(x["expiry"]) == selected_expiry
+        ]
 
-            st.write("Available option contracts:")
-            st.dataframe([
-                {
-                    "Symbol": x["tradingsymbol"],
-                    "Strike": x["strike"],
-                    "Type": x["instrument_type"],
-                    "Lot Size": x["lot_size"],
-                    "Expiry": str(x["expiry"])
-                }
-                for x in filtered
-            ], use_container_width=True)
-           
+        st.write("Available option contracts:", len(filtered))
+
+        if st.button("Fetch Live Option Chain"):
+            try:
+                symbols = [
+                    "NFO:" + x["tradingsymbol"]
+                    for x in filtered
+                ]
+
+                quotes = {}
+
+                for start in range(0, len(symbols), 200):
+                    batch = symbols[start:start + 200]
+                    quotes.update(kite.quote(batch))
+
+                rows = []
+                current_oi = {}
+
+                for item in filtered:
+                    symbol = "NFO:" + item["tradingsymbol"]
+                    quote = quotes.get(symbol, {})
+
+                    if not quote:
+                        continue
+
+                    oi = quote.get("oi", 0)
+                    volume = quote.get("volume", 0)
+                    ltp = quote.get("last_price", 0)
+
+                    depth = quote.get("depth", {})
+                    buy_depth = depth.get("buy", [])
+                    sell_depth = depth.get("sell", [])
+
+                    best_bid = (
+                        buy_depth[0].get("price", 0)
+                        if buy_depth else 0
+                    )
+
+                    best_ask = (
+                        sell_depth[0].get("price", 0)
+                        if sell_depth else 0
+                    )
+
+                    previous_oi = st.session_state.option_oi_snapshot.get(
+                        symbol
+                    )
+
+                    oi_change = (
+                        oi - previous_oi
+                        if previous_oi is not None else None
+                    )
+
+                    current_oi[symbol] = oi
+
+                    rows.append({
+                        "Symbol": item["tradingsymbol"],
+                        "Strike": item["strike"],
+                        "Type": item["instrument_type"],
+                        "Lot Size": item["lot_size"],
+                        "LTP": ltp,
+                        "Bid": best_bid,
+                        "Ask": best_ask,
+                        "Volume": volume,
+                        "OI": oi,
+                        "Change in OI": oi_change
+                    })
+
+                st.session_state.option_oi_snapshot.update(current_oi)
+
+                if rows:
+                    df = pd.DataFrame(rows)
+                    df = df.sort_values(
+                        ["Strike", "Type"]
+                    ).reset_index(drop=True)
+
+                    st.dataframe(
+                        df,
+                        use_container_width=True
+                    )
+
+                    st.success(
+                        f"Live quotes received for {len(rows)} contracts."
+                    )
+
+                    st.caption(
+                        "OI change compares with your previous successful "
+                        "fetch in this app session. First fetch has no baseline."
+                    )
+                else:
+                    st.warning("No option quotes were returned.")
+
+            except Exception as e:
+                st.error(f"Live option data error: {e}")
+
+    else:
+        st.info("Tap Load Options Contracts first.")
+
 capital = st.number_input(
     "Available trading capital (₹)",
     min_value=10000.0,
