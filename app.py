@@ -27,9 +27,9 @@ try:
     api_secret = st.secrets["KITE_API_SECRET"]
 
     kite = KiteConnect(api_key=api_key)
-            if st.session_state.kite_access_token:
-            kite.set_access_token(
-                st.session_state.kite_access_token
+    if st.session_state.kite_access_token:
+    kite.set_access_token(
+     st.session_state.kite_access_token
             )
 
     st.markdown(
