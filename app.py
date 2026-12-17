@@ -4,6 +4,7 @@
 
 
 import streamlit as st
+from kiteconnect import KiteConnect
 
 # ==========================================
 # MINOTRA OPTIONS PRO - VERSION 0.4
