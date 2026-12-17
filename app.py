@@ -76,7 +76,25 @@ if st.session_state.kite_access_token:
     st.success("Zerodha session is active.")
 
 # ===== END ZERODHA LOGIN =====
+# ===== LIVE MARKET DATA TEST =====
+if st.session_state.kite_access_token:
+    st.subheader("Live Market Prices")
 
+    if st.button("Fetch NIFTY and BANK NIFTY Prices"):
+        try:
+            prices = kite.ltp([
+                "NSE:NIFTY 50",
+                "NSE:NIFTY BANK"
+            ])
+
+            for symbol, data in prices.items():
+                st.metric(
+                    label=symbol,
+                    value=f"₹{data['last_price']:,.2f}"
+                )
+
+        except Exception as e:
+            st.error(f"Market data error: {e}")
 st.title("📈 MINOTRA OPTIONS PRO")
 st.caption(
     "Indian Options & Cash-Futures Arbitrage Calculator | Version 0.4"
