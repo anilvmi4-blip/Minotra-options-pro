@@ -95,29 +95,74 @@ if st.session_state.kite_access_token:
 
         except Exception as e:
             st.error(f"Market data error: {e}")
-st.title("📈 MINOTRA OPTIONS PRO")
-st.caption(
-    "Indian Options & Cash-Futures Arbitrage Calculator | Version 0.4"
-)
+ 
+# ===== OPTIONS CHAIN CONTRACT SCANNER =====
+if st.session_state.kite_access_token:
+    st.subheader("NIFTY / BANK NIFTY Options Scanner")
 
-st.warning(
-    "PAPER TRADING ONLY — No live market data or real orders. "
-    "All prices, charges and margins must be verified independently."
-)
+    underlying = st.selectbox(
+        "Select Index",
+        ["NIFTY", "BANKNIFTY"]
+    )
 
-capital = st.number_input(
-    "Available trading capital (₹)",
-    min_value=10000.0,
-    value=500000.0,
-    step=10000.0
-)
+    if st.button("Load Options Contracts"):
+        try:
+            instruments = kite.instruments("NFO")
 
-tab1, tab2, tab3, tab4 = st.tabs([
-    "Cash-Futures Arbitrage",
-    "Options P&L",
-    "Risk Management",
-    "Opportunity Ranking"
-])
+            contracts = [
+                item for item in instruments
+                if item["name"] == underlying
+                and item["segment"] == "NFO-OPT"
+                and item["instrument_type"] in ["CE", "PE"]
+            ]
+
+            contracts.sort(
+                key=lambda x: (
+                    x["expiry"],
+                    x["strike"],
+                    x["instrument_type"]
+                )
+            )
+
+            st.session_state.option_contracts = contracts
+
+            st.success(
+                f"Loaded {len(contracts)} contracts for {underlying}"
+            )
+
+        except Exception as e:
+            st.error(f"Options data error: {e}")
+
+    if "option_contracts" in st.session_state:
+        contracts = st.session_state.option_contracts
+
+        if contracts:
+            expiry_dates = sorted(
+                set(str(x["expiry"]) for x in contracts)
+            )
+
+            selected_expiry = st.selectbox(
+                "Select Expiry",
+                expiry_dates
+            )
+
+            filtered = [
+                x for x in contracts
+                if str(x["expiry"]) == selected_expiry
+            ]
+
+            st.write("Available option contracts:")
+            st.dataframe([
+                {
+                    "Symbol": x["tradingsymbol"],
+                    "Strike": x["strike"],
+                    "Type": x["instrument_type"],
+                    "Lot Size": x["lot_size"],
+                    "Expiry": str(x["expiry"])
+                }
+                for x in filtered
+            ], use_container_width=True)
+           
 
 # ==========================================
 # 1. CASH-FUTURES ARBITRAGE
