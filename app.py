@@ -254,6 +254,7 @@ if st.session_state.kite_access_token:
                     df = df.sort_values(
                         ["Strike", "Type"]
                     ).reset_index(drop=True)
+                                    st.session_state["live_option_chain"] = df.copy()
 
                     st.subheader("11 Strike ATM Option Chain")
                     st.dataframe(df, use_container_width=True)
