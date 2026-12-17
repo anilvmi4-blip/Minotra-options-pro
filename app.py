@@ -96,17 +96,16 @@ if st.session_state.kite_access_token:
 
         except Exception as e:
             st.error(f"Market data error: {e}")
- 
 
-# ===== LIVE OPTIONS CHAIN SCANNER =====
+# ===== ATM FOCUSED LIVE OPTIONS SCANNER =====
 
 if st.session_state.kite_access_token:
-    st.subheader("NIFTY / BANK NIFTY Live Options Scanner")
+    st.subheader("ATM Focused Options Scanner")
 
     underlying = st.selectbox(
         "Select Index",
         ["NIFTY", "BANKNIFTY"],
-        key="live_option_index"
+        key="atm_index"
     )
 
     if "option_contracts" not in st.session_state:
@@ -127,9 +126,7 @@ if st.session_state.kite_access_token:
             ]
 
             st.session_state.option_contracts = contracts
-            st.success(
-                f"Loaded {len(contracts)} contracts for {underlying}"
-            )
+            st.success(f"Loaded {len(contracts)} contracts.")
 
         except Exception as e:
             st.error(f"Contract loading error: {e}")
@@ -144,24 +141,149 @@ if st.session_state.kite_access_token:
         selected_expiry = st.selectbox(
             "Select Expiry",
             expiry_dates,
-            key="live_option_expiry"
+            key="atm_expiry"
         )
 
-        filtered = [
+        expiry_contracts = [
             x for x in contracts
             if str(x["expiry"]) == selected_expiry
         ]
 
-        st.write("Available option contracts:", len(filtered))
+        index_symbol = (
+            "NSE:NIFTY 50"
+            if underlying == "NIFTY"
+            else "NSE:NIFTY BANK"
+        )
 
-        if st.button("Fetch Live Option Chain"):
+        if st.button("Fetch ATM Option Chain"):
             try:
+                spot_data = kite.ltp([index_symbol])
+                spot = spot_data[index_symbol]["last_price"]
+
+                strikes = sorted(set(
+                    float(x["strike"])
+                    for x in expiry_contracts
+                ))
+
+                atm_strike = min(
+                    strikes,
+                    key=lambda x: abs(x - spot)
+                )
+
+                atm_position = strikes.index(atm_strike)
+
+                selected_strikes = strikes[
+                    max(0, atm_position - 5):
+                    atm_position + 6
+                ]
+
+                st.metric("Index Spot Price", f"₹{spot:,.2f}")
+                st.metric("ATM Strike", f"{atm_strike:,.0f}")
+
+                selected_contracts = [
+                    x for x in expiry_contracts
+                    if float(x["strike"]) in selected_strikes
+                ]
+
                 symbols = [
                     "NFO:" + x["tradingsymbol"]
-                    for x in filtered
+                    for x in selected_contracts
                 ]
 
                 quotes = {}
+
+                for start in range(0, len(symbols), 200):
+                    batch = symbols[start:start + 200]
+                    quotes.update(kite.quote(batch))
+
+                rows = []
+                current_oi = {}
+                call_oi = 0
+                put_oi = 0
+
+                for item in selected_contracts:
+                    symbol = "NFO:" + item["tradingsymbol"]
+                    quote = quotes.get(symbol, {})
+
+                    if not quote:
+                        continue
+
+                    oi = quote.get("oi", 0)
+                    ltp = quote.get("last_price", 0)
+                    volume = quote.get("volume", 0)
+
+                    if item["instrument_type"] == "CE":
+                        call_oi += oi
+                    else:
+                        put_oi += oi
+
+                    previous_oi = (
+                        st.session_state.option_oi_snapshot.get(symbol)
+                    )
+
+                    oi_change = (
+                        oi - previous_oi
+                        if previous_oi is not None else None
+                    )
+
+                    current_oi[symbol] = oi
+
+                    depth = quote.get("depth", {})
+                    buy = depth.get("buy", [])
+                    sell = depth.get("sell", [])
+
+                    bid = buy[0]["price"] if buy else 0
+                    ask = sell[0]["price"] if sell else 0
+
+                    rows.append({
+                        "Strike": item["strike"],
+                        "Type": item["instrument_type"],
+                        "Symbol": item["tradingsymbol"],
+                        "LTP": ltp,
+                        "Bid": bid,
+                        "Ask": ask,
+                        "Volume": volume,
+                        "OI": oi,
+                        "Change in OI": oi_change
+                    })
+
+                st.session_state.option_oi_snapshot.update(current_oi)
+
+                if rows:
+                    df = pd.DataFrame(rows)
+                    df = df.sort_values(
+                        ["Strike", "Type"]
+                    ).reset_index(drop=True)
+
+                    st.subheader("11 Strike ATM Option Chain")
+                    st.dataframe(df, use_container_width=True)
+
+                    pcr = (
+                        put_oi / call_oi
+                        if call_oi > 0 else None
+                    )
+
+                    if pcr is not None:
+                        st.metric("PCR (Selected Strikes)", f"{pcr:.2f}")
+
+                    st.success(
+                        f"Live quotes received for {len(rows)} contracts."
+                    )
+
+                    st.caption(
+                        "OI change is measured against the previous "
+                        "successful fetch in this app session. "
+                        "The first fetch establishes the baseline."
+                    )
+
+                else:
+                    st.warning("No option quotes were returned.")
+
+            except Exception as e:
+                st.error(f"ATM scanner error: {e}")
+
+    else:
+        st.info("Tap Load Options Contracts first.")
 
                 for start in range(0, len(symbols), 200):
                     batch = symbols[start:start + 200]
