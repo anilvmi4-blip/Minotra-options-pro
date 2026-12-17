@@ -40,12 +40,12 @@ try:
 
     request_token = st.query_params.get("request_token", "")
 
-if request_token:
-    st.success("Zerodha authorisation received!")
-else:
-    st.info("Please log in to Zerodha first.")
+    if request_token:
+        st.success("Zerodha authorisation received!")
+    else:
+        st.info("Please log in to Zerodha first.")
 
-if st.button("Connect and Verify Zerodha"):
+    if st.button("Connect and Verify Zerodha"):
         if request_token.strip():
             try:
                 data = kite.generate_session(
@@ -53,9 +53,7 @@ if st.button("Connect and Verify Zerodha"):
                     api_secret=api_secret
                 )
 
-                st.session_state.kite_access_token = (
-                    data["access_token"]
-                )
+                st.session_state.kite_access_token = data["access_token"]
 
                 kite.set_access_token(
                     st.session_state.kite_access_token
@@ -66,11 +64,8 @@ if st.button("Connect and Verify Zerodha"):
                 st.success("Zerodha connection successful!")
                 st.write("Account:", profile.get("user_name"))
 
-             except Exception:
-                st.error(
-                    "Login failed. Please check the request token "
-                    "and try again with a fresh Zerodha login."
-                )
+            except Exception as e:
+                st.error(f"Login failed: {e}")
         else:
             st.warning("Please enter your request token.")
 
