@@ -163,7 +163,19 @@ if st.session_state.kite_access_token:
                 for x in filtered
             ], use_container_width=True)
            
+capital = st.number_input(
+    "Available trading capital (₹)",
+    min_value=10000.0,
+    value=500000.0,
+    step=10000.0
+)
 
+tab1, tab2, tab3, tab4 = st.tabs([
+    "Cash-Futures Arbitrage",
+    "Options P&L",
+    "Risk Management",
+    "Opportunity Ranking"
+])
 # ==========================================
 # 1. CASH-FUTURES ARBITRAGE
 # ==========================================
