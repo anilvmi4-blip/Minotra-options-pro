@@ -15,6 +15,67 @@ st.set_page_config(
     page_icon="📈",
     layout="wide"
 )
+# ===== ZERODHA KITE CONNECT LOGIN =====
+
+st.subheader("Zerodha Connection")
+
+if "kite_access_token" not in st.session_state:
+    st.session_state.kite_access_token = None
+
+try:
+    api_key = st.secrets["KITE_API_KEY"]
+    api_secret = st.secrets["KITE_API_SECRET"]
+
+    kite = KiteConnect(api_key=api_key)
+    if st.session_state.kite_access_token:
+    kite.set_access_token(
+        st.session_state.kite_access_token
+    )
+
+    st.markdown(
+        f"[Login securely to Zerodha]({kite.login_url()})"
+    )
+
+    request_token = st.text_input(
+        "Enter Zerodha request token"
+    )
+
+    if st.button("Connect and Verify Zerodha"):
+        if request_token.strip():
+            try:
+                data = kite.generate_session(
+                    request_token.strip(),
+                    api_secret=api_secret
+                )
+
+                st.session_state.kite_access_token = (
+                    data["access_token"]
+                )
+
+                kite.set_access_token(
+                    st.session_state.kite_access_token
+                )
+
+                profile = kite.profile()
+
+                st.success("Zerodha connection successful!")
+                st.write("Account:", profile.get("user_name"))
+
+            except Exception:
+                st.error(
+                    "Login failed. Please check the request token "
+                    "and try again with a fresh Zerodha login."
+                )
+        else:
+            st.warning("Please enter your request token.")
+
+except Exception:
+    st.error("Please check your Streamlit API credentials.")
+
+if st.session_state.kite_access_token:
+    st.success("Zerodha session is active.")
+
+# ===== END ZERODHA LOGIN =====
 
 st.title("📈 MINOTRA OPTIONS PRO")
 st.caption(
