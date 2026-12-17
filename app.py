@@ -66,7 +66,7 @@ if st.button("Connect and Verify Zerodha"):
                 st.success("Zerodha connection successful!")
                 st.write("Account:", profile.get("user_name"))
 
-            except Exception:
+             except Exception:
                 st.error(
                     "Login failed. Please check the request token "
                     "and try again with a fresh Zerodha login."
