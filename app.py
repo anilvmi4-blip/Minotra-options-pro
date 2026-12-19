@@ -233,19 +233,39 @@ if st.session_state.kite_access_token:
                     sell = depth.get("sell", [])
 
                     bid = buy[0]["price"] if buy else 0
-                    ask = sell[0]["price"] if sell else 0
+ask = sell[0]["price"] if sell else 0
+
+bid_qty = buy[0].get("quantity", 0) if buy else 0
+ask_qty = sell[0].get("quantity", 0) if sell else 0
+
+spread = ask - bid if bid > 0 and ask > 0 else None
+spread_pct = (
+    (spread / ((ask + bid) / 2)) * 100
+    if spread is not None and (ask + bid) > 0
+    else None
+)
+
+quote_status = (
+    "OK"
+    if bid > 0 and ask > 0 and ask >= bid
+    else "CHECK"
+)
 
                     rows.append({
                         "Strike": item["strike"],
                         "Type": item["instrument_type"],
                         "Symbol": item["tradingsymbol"],
-                        "LTP": ltp,
-                        "Bid": bid,
-                        "Ask": ask,
-                        "Volume": volume,
-                        "OI": oi,
-                        "Change in OI": oi_change
-                    })
+                "Bid": bid,
+                "Ask": ask,
+                "Bid Qty": bid_qty,
+                "Ask Qty": ask_qty,
+                "Spread": spread,
+                "Spread %": spread_pct,
+                "Quote Status": quote_status,
+                "Volume": volume,
+                "OI": oi,
+                "Change in OI": oi_change
+            })
 
                 st.session_state.option_oi_snapshot.update(current_oi)
 
