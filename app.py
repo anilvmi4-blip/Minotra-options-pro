@@ -780,3 +780,137 @@ st.caption(
     "MINOTRA OPTIONS PRO | Version 0.4 | "
     "Educational calculator - paper trading only"
 )
+
+# ==================================================
+# MINOTRA OPTIONS PRO V0.5 - SIGNAL DASHBOARD
+# ==================================================
+
+st.divider()
+st.header("MINOTRA OPTIONS PRO V0.5 - Signal Dashboard")
+
+if "live_option_chain" in st.session_state:
+    signal_df = st.session_state["live_option_chain"].copy()
+
+    required = {"Type", "Symbol", "OI", "Change in OI", "LTP Change"}
+    if required.issubset(signal_df.columns):
+
+        signal_df["Change in OI"] = pd.to_numeric(
+            signal_df["Change in OI"], errors="coerce"
+        )
+        signal_df["LTP Change"] = pd.to_numeric(
+            signal_df["LTP Change"], errors="coerce"
+        )
+
+        valid = signal_df.dropna(
+            subset=["Change in OI", "LTP Change"]
+        ).copy()
+
+        if not valid.empty:
+            valid["Signal"] = "NEUTRAL"
+
+            valid.loc[
+                (valid["Change in OI"] > 0) &
+                (valid["LTP Change"] > 0),
+                "Signal"
+            ] = "LONG BUILDUP"
+
+            valid.loc[
+                (valid["Change in OI"] > 0) &
+                (valid["LTP Change"] < 0),
+                "Signal"
+            ] = "SHORT BUILDUP"
+
+            valid.loc[
+                (valid["Change in OI"] < 0) &
+                (valid["LTP Change"] > 0),
+                "Signal"
+            ] = "SHORT COVERING"
+
+            valid.loc[
+                (valid["Change in OI"] < 0) &
+                (valid["LTP Change"] < 0),
+                "Signal"
+            ] = "LONG UNWINDING"
+
+            st.subheader("Market Activity Summary")
+
+            col1, col2, col3 = st.columns(3)
+
+            bullish = int(
+                valid["Signal"].isin(
+                    ["LONG BUILDUP", "SHORT COVERING"]
+                ).sum()
+            )
+
+            bearish = int(
+                valid["Signal"].isin(
+                    ["SHORT BUILDUP", "LONG UNWINDING"]
+                ).sum()
+            )
+
+            col1.metric("Bullish activity", bullish)
+            col2.metric("Bearish activity", bearish)
+            col3.metric("Contracts analysed", len(valid))
+
+            if bullish > bearish:
+                st.success("More bullish activity in the selected contracts.")
+            elif bearish > bullish:
+                st.warning("More bearish activity in the selected contracts.")
+            else:
+                st.info("Mixed or balanced market activity.")
+
+            st.subheader("Call Options (CE)")
+            ce = valid[valid["Type"] == "CE"].copy()
+
+            if not ce.empty:
+                st.dataframe(
+                    ce.sort_values(
+                        "Change in OI",
+                        ascending=False
+                    ),
+                    use_container_width=True
+                )
+
+            st.subheader("Put Options (PE)")
+            pe = valid[valid["Type"] == "PE"].copy()
+
+            if not pe.empty:
+                st.dataframe(
+                    pe.sort_values(
+                        "Change in OI",
+                        ascending=False
+                    ),
+                    use_container_width=True
+                )
+
+            st.subheader("Top 5 Contracts by OI Increase")
+            top = valid.nlargest(5, "Change in OI")
+
+            st.dataframe(
+                top[
+                    ["Symbol", "Type", "LTP", "Change in OI",
+                     "LTP Change", "Signal"]
+                ],
+                use_container_width=True
+            )
+
+            st.caption(
+                "Signals are based on two successful snapshots. "
+                "They are preliminary indicators, not trading advice."
+            )
+
+        else:
+            st.info(
+                "Fetch the option chain at least twice to calculate "
+                "price and OI changes."
+            )
+
+    else:
+        st.warning(
+            "The saved option-chain data does not contain all "
+            "required signal columns."
+        )
+
+else:
+    st.info("Fetch the ATM option chain first.")
+
