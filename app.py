@@ -113,7 +113,8 @@ if st.session_state.kite_access_token:
 
     if "option_oi_snapshot" not in st.session_state:
         st.session_state.option_oi_snapshot = {}
-
+    if "option_price_snapshot" not in st.session_state:
+         st.session_state.option_price_snapshot = {}
     if st.button("Load Options Contracts"):
         try:
             instruments = kite.instruments("NFO")
