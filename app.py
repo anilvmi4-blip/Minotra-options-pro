@@ -156,6 +156,7 @@ if st.session_state.kite_access_token:
             else "NSE:NIFTY BANK"
         )
 
+        
         if st.button("Fetch ATM Option Chain"):
             try:
                 spot_data = kite.ltp([index_symbol])
@@ -166,178 +167,196 @@ if st.session_state.kite_access_token:
                     for x in expiry_contracts
                 ))
 
-                atm_strike = min(
-                    strikes,
-                    key=lambda x: abs(x - spot)
-                )
-
-                atm_position = strikes.index(atm_strike)
-
-                selected_strikes = strikes[
-                    max(0, atm_position - 5):
-                    atm_position + 6
-                ]
-
-                st.metric("Index Spot Price", f"₹{spot:,.2f}")
-                st.metric("ATM Strike", f"{atm_strike:,.0f}")
-
-                selected_contracts = [
-                    x for x in expiry_contracts
-                    if float(x["strike"]) in selected_strikes
-                ]
-
-                symbols = [
-                    "NFO:" + x["tradingsymbol"]
-                    for x in selected_contracts
-                ]
-
-                quotes = {}
-
-                for start in range(0, len(symbols), 200):
-                    batch = symbols[start:start + 200]
-                    quotes.update(kite.quote(batch))
-
-                rows = []
-                current_oi = {}
-                call_oi = 0
-                put_oi = 0
-
-                
-            for item in selected_contracts:
-                symbol = "NFO:" + item["tradingsymbol"]
-                quote = quotes.get(symbol, {})
-
-                if not quote:
-                    continue
-
-                oi = quote.get("oi", 0)
-                ltp = quote.get("last_price", 0)
-                volume = quote.get("volume", 0)
-
-                if item["instrument_type"] == "CE":
-                    call_oi += oi
+                if not strikes:
+                    st.warning("No option strikes found for this expiry.")
                 else:
-                    put_oi += oi
-
-                previous_oi = st.session_state.option_oi_snapshot.get(symbol)
-                previous_ltp = st.session_state.option_price_snapshot.get(symbol)
-
-                oi_change = (
-                    oi - previous_oi
-                    if previous_oi is not None else None
-                )
-
-                ltp_change = (
-                    ltp - previous_ltp
-                    if previous_ltp is not None else None
-                )
-
-                ltp_change_pct = (
-                    (ltp_change / previous_ltp) * 100
-                    if previous_ltp is not None and previous_ltp > 0
-                    else None
-                )
-
-                if oi_change is None or ltp_change is None:
-                    oi_signal = "BASELINE"
-                elif oi_change > 0 and ltp_change > 0:
-                    oi_signal = "LONG BUILDUP"
-                elif oi_change > 0 and ltp_change < 0:
-                    oi_signal = "SHORT BUILDUP"
-                elif oi_change < 0 and ltp_change > 0:
-                    oi_signal = "SHORT COVERING"
-                elif oi_change < 0 and ltp_change < 0:
-                    oi_signal = "LONG UNWINDING"
-                else:
-                    oi_signal = "NEUTRAL"
-
-                current_oi[symbol] = oi
-                
-
-                depth = quote.get("depth", {})
-                buy = depth.get("buy", [])
-                sell = depth.get("sell", [])
-
-                bid = buy[0].get("price", 0) if buy else 0
-                ask = sell[0].get("price", 0) if sell else 0
-
-                bid_qty = buy[0].get("quantity", 0) if buy else 0
-                ask_qty = sell[0].get("quantity", 0) if sell else 0
-
-                spread = ask - bid if bid > 0 and ask > 0 else None
-
-                spread_pct = (
-                    (spread / ((ask + bid) / 2)) * 100
-                    if spread is not None and (ask + bid) > 0
-                    else None
-                )
-
-                quote_status = (
-                    "OK"
-                    if bid > 0 and ask > 0 and ask >= bid
-                    else "CHECK"
-                )
-
-                rows.append({
-                    "Strike": item["strike"],
-                    "Type": item["instrument_type"],
-                    "Symbol": item["tradingsymbol"],
-                    "LTP": ltp,
-                    "LTP Change": ltp_change,
-                    "LTP Change %": ltp_change_pct,
-                    "Bid": bid,
-                    "Ask": ask,
-                    "Bid Qty": bid_qty,
-                    "Ask Qty": ask_qty,
-                    "Spread": spread,
-                    "Spread %": spread_pct,
-                    "Quote Status": quote_status,
-                    "Volume": volume,
-                    "OI": oi,
-                    "Change in OI": oi_change,
-                    "OI Signal": oi_signal
-                })
-
-
-                st.session_state.option_oi_snapshot.update(current_oi)
-                st.session_state.option_price_snapshot.update({
-                symbol: quotes[symbol]["last_price"]
-                for symbol in current_oi
-                if symbol in quotes
-                 })
-                if rows:
-                    df = pd.DataFrame(rows)
-                    df = df.sort_values(
-                        ["Strike", "Type"]
-                    ).reset_index(drop=True)
-                    st.session_state["live_option_chain"] = df.copy()
-
-                    st.subheader("11 Strike ATM Option Chain")
-                    st.dataframe(df, use_container_width=True)
-
-                    pcr = (
-                        put_oi / call_oi
-                        if call_oi > 0 else None
+                    atm_strike = min(
+                        strikes,
+                        key=lambda x: abs(x - spot)
                     )
 
-                    if pcr is not None:
-                        st.metric("PCR (Selected Strikes)", f"{pcr:.2f}")
+                    atm_position = strikes.index(atm_strike)
 
-                    st.success(
-                        f"Live quotes received for {len(rows)} contracts."
-                    )
+                    selected_strikes = strikes[
+                        max(0, atm_position - 5):
+                        atm_position + 6
+                    ]
 
-                    st.caption(
-                        "OI change is measured against the previous "
-                        "successful fetch in this app session. "
-                        "The first fetch establishes the baseline."
-                    )
+                    st.metric("Index Spot Price", f"₹{spot:,.2f}")
+                    st.metric("ATM Strike", f"{atm_strike:,.0f}")
 
-                else:
-                    st.warning("No option quotes were returned.")
+                    selected_contracts = [
+                        x for x in expiry_contracts
+                        if float(x["strike"]) in selected_strikes
+                    ]
+
+                    symbols = [
+                        "NFO:" + x["tradingsymbol"]
+                        for x in selected_contracts
+                    ]
+
+                    quotes = {}
+
+                    for start in range(0, len(symbols), 200):
+                        batch = symbols[start:start + 200]
+                        quotes.update(kite.quote(batch))
+
+                    rows = []
+                    current_oi = {}
+                    current_prices = {}
+                    call_oi = 0
+                    put_oi = 0
+
+                    for item in selected_contracts:
+                        symbol = "NFO:" + item["tradingsymbol"]
+                        quote = quotes.get(symbol, {})
+
+                        if not quote:
+                            continue
+
+                        oi = quote.get("oi", 0)
+                        ltp = quote.get("last_price", 0)
+                        volume = quote.get("volume", 0)
+
+                        if item["instrument_type"] == "CE":
+                            call_oi += oi
+                        else:
+                            put_oi += oi
+
+                        previous_oi = (
+                            st.session_state.option_oi_snapshot.get(symbol)
+                        )
+
+                        previous_ltp = (
+                            st.session_state.option_price_snapshot.get(symbol)
+                        )
+
+                        oi_change = (
+                            oi - previous_oi
+                            if previous_oi is not None else None
+                        )
+
+                        ltp_change = (
+                            ltp - previous_ltp
+                            if previous_ltp is not None else None
+                        )
+
+                        ltp_change_pct = (
+                            (ltp_change / previous_ltp) * 100
+                            if previous_ltp is not None and previous_ltp > 0
+                            else None
+                        )
+
+                        if oi_change is None or ltp_change is None:
+                            oi_signal = "BASELINE"
+                        elif oi_change > 0 and ltp_change > 0:
+                            oi_signal = "LONG BUILDUP"
+                        elif oi_change > 0 and ltp_change < 0:
+                            oi_signal = "SHORT BUILDUP"
+                        elif oi_change < 0 and ltp_change > 0:
+                            oi_signal = "SHORT COVERING"
+                        elif oi_change < 0 and ltp_change < 0:
+                            oi_signal = "LONG UNWINDING"
+                        else:
+                            oi_signal = "NEUTRAL"
+
+                        current_oi[symbol] = oi
+                        current_prices[symbol] = ltp
+
+                        depth = quote.get("depth", {})
+                        buy = depth.get("buy", [])
+                        sell = depth.get("sell", [])
+
+                        bid = buy[0].get("price", 0) if buy else 0
+                        ask = sell[0].get("price", 0) if sell else 0
+
+                        bid_qty = buy[0].get("quantity", 0) if buy else 0
+                        ask_qty = sell[0].get("quantity", 0) if sell else 0
+
+                        spread = (
+                            ask - bid
+                            if bid > 0 and ask > 0 else None
+                        )
+
+                        spread_pct = (
+                            (spread / ((ask + bid) / 2)) * 100
+                            if spread is not None and (ask + bid) > 0
+                            else None
+                        )
+
+                        quote_status = (
+                            "OK"
+                            if bid > 0 and ask > 0 and ask >= bid
+                            else "CHECK"
+                        )
+
+                        rows.append({
+                            "Strike": item["strike"],
+                            "Type": item["instrument_type"],
+                            "Symbol": item["tradingsymbol"],
+                            "LTP": ltp,
+                            "LTP Change": ltp_change,
+                            "LTP Change %": ltp_change_pct,
+                            "Bid": bid,
+                            "Ask": ask,
+                            "Bid Qty": bid_qty,
+                            "Ask Qty": ask_qty,
+                            "Spread": spread,
+                            "Spread %": spread_pct,
+                            "Quote Status": quote_status,
+                            "Volume": volume,
+                            "OI": oi,
+                            "Change in OI": oi_change,
+                            "OI Signal": oi_signal
+                        })
+
+                    st.session_state.option_oi_snapshot.update(current_oi)
+                    st.session_state.option_price_snapshot.update(current_prices)
+
+                    if rows:
+                        df = pd.DataFrame(rows)
+
+                        df = df.sort_values(
+                            ["Strike", "Type"]
+                        ).reset_index(drop=True)
+
+                        st.session_state["live_option_chain"] = df.copy()
+
+                        st.subheader("11 Strike ATM Option Chain")
+                        st.dataframe(
+                            df,
+                            use_container_width=True
+                        )
+
+                        pcr = (
+                            put_oi / call_oi
+                            if call_oi > 0 else None
+                        )
+
+                        if pcr is not None:
+                            st.metric(
+                                "PCR (Selected Strikes)",
+                                f"{pcr:.2f}"
+                            )
+                        else:
+                            st.warning("PCR unavailable: call OI is zero.")
+
+                        st.success(
+                            f"Live quotes received for {len(rows)} contracts."
+                        )
+
+                        st.caption(
+                            "OI change is measured against the previous "
+                            "successful fetch in this app session. "
+                            "The first fetch establishes the baseline."
+                        )
+
+                    else:
+                        st.warning("No live option quotes were returned.")
 
             except Exception as e:
-                st.error(f"ATM scanner error: {e}")
+                st.error(f"Option chain error: {e}")
+
 
                     
     else:
