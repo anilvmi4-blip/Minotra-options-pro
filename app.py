@@ -202,76 +202,109 @@ if st.session_state.kite_access_token:
                 call_oi = 0
                 put_oi = 0
 
-                for item in selected_contracts:
-                    symbol = "NFO:" + item["tradingsymbol"]
-                    quote = quotes.get(symbol, {})
+                
+            for item in selected_contracts:
+                symbol = "NFO:" + item["tradingsymbol"]
+                quote = quotes.get(symbol, {})
 
-                    if not quote:
-                        continue
+                if not quote:
+                    continue
 
-                    oi = quote.get("oi", 0)
-                    ltp = quote.get("last_price", 0)
-                    volume = quote.get("volume", 0)
+                oi = quote.get("oi", 0)
+                ltp = quote.get("last_price", 0)
+                volume = quote.get("volume", 0)
 
-                    if item["instrument_type"] == "CE":
-                        call_oi += oi
-                    else:
-                        put_oi += oi
+                if item["instrument_type"] == "CE":
+                    call_oi += oi
+                else:
+                    put_oi += oi
 
-                    previous_oi = (
-                        st.session_state.option_oi_snapshot.get(symbol)
-                    )
+                previous_oi = st.session_state.option_oi_snapshot.get(symbol)
+                previous_ltp = st.session_state.option_price_snapshot.get(symbol)
 
-                    oi_change = (
-                        oi - previous_oi
-                        if previous_oi is not None else None
-                    )
+                oi_change = (
+                    oi - previous_oi
+                    if previous_oi is not None else None
+                )
 
-                    current_oi[symbol] = oi
+                ltp_change = (
+                    ltp - previous_ltp
+                    if previous_ltp is not None else None
+                )
 
-                    depth = quote.get("depth", {})
-                    buy = depth.get("buy", [])
-                    sell = depth.get("sell", [])
+                ltp_change_pct = (
+                    (ltp_change / previous_ltp) * 100
+                    if previous_ltp is not None and previous_ltp > 0
+                    else None
+                )
 
-                    bid = buy[0]["price"] if buy else 0
-                    ask = sell[0]["price"] if sell else 0
+                if oi_change is None or ltp_change is None:
+                    oi_signal = "BASELINE"
+                elif oi_change > 0 and ltp_change > 0:
+                    oi_signal = "LONG BUILDUP"
+                elif oi_change > 0 and ltp_change < 0:
+                    oi_signal = "SHORT BUILDUP"
+                elif oi_change < 0 and ltp_change > 0:
+                    oi_signal = "SHORT COVERING"
+                elif oi_change < 0 and ltp_change < 0:
+                    oi_signal = "LONG UNWINDING"
+                else:
+                    oi_signal = "NEUTRAL"
 
-                    bid_qty = buy[0].get("quantity", 0) if buy else 0
-                    ask_qty = sell[0].get("quantity", 0) if sell else 0
+                current_oi[symbol] = oi
+                
 
-                    spread = ask - bid if bid > 0 and ask > 0 else None
+                depth = quote.get("depth", {})
+                buy = depth.get("buy", [])
+                sell = depth.get("sell", [])
 
-                    spread_pct = (
-                        (spread / ((ask + bid) / 2)) * 100
-                        if spread is not None and (ask + bid) > 0
-                        else None
-                    )
+                bid = buy[0].get("price", 0) if buy else 0
+                ask = sell[0].get("price", 0) if sell else 0
 
-                    quote_status = (
-                        "OK"
-                        if bid > 0 and ask > 0 and ask >= bid
-                        else "CHECK"
-                    )
+                bid_qty = buy[0].get("quantity", 0) if buy else 0
+                ask_qty = sell[0].get("quantity", 0) if sell else 0
 
-                    rows.append({
-                        "Strike": item["strike"],
-                        "Type": item["instrument_type"],
-                        "Symbol": item["tradingsymbol"],
-                        "LTP": ltp,
-                        "Bid": bid,
-                        "Ask": ask,
-                        "Bid Qty": bid_qty,
-                        "Ask Qty": ask_qty,
-                        "Spread": spread,
-                        "Spread %": spread_pct,
-                        "Quote Status": quote_status,
-                        "Volume": volume,
-                        "OI": oi,
-                        "Change in OI": oi_change
-                    })
+                spread = ask - bid if bid > 0 and ask > 0 else None
+
+                spread_pct = (
+                    (spread / ((ask + bid) / 2)) * 100
+                    if spread is not None and (ask + bid) > 0
+                    else None
+                )
+
+                quote_status = (
+                    "OK"
+                    if bid > 0 and ask > 0 and ask >= bid
+                    else "CHECK"
+                )
+
+                rows.append({
+                    "Strike": item["strike"],
+                    "Type": item["instrument_type"],
+                    "Symbol": item["tradingsymbol"],
+                    "LTP": ltp,
+                    "LTP Change": ltp_change,
+                    "LTP Change %": ltp_change_pct,
+                    "Bid": bid,
+                    "Ask": ask,
+                    "Bid Qty": bid_qty,
+                    "Ask Qty": ask_qty,
+                    "Spread": spread,
+                    "Spread %": spread_pct,
+                    "Quote Status": quote_status,
+                    "Volume": volume,
+                    "OI": oi,
+                    "Change in OI": oi_change,
+                    "OI Signal": oi_signal
+                })
+
 
                 st.session_state.option_oi_snapshot.update(current_oi)
-
+                st.session_state.option_price_snapshot.update({
+                symbol: quotes[symbol]["last_price"]
+                for symbol in current_oi
+                if symbol in quotes
+                 })
                 if rows:
                     df = pd.DataFrame(rows)
                     df = df.sort_values(
