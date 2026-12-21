@@ -1008,4 +1008,56 @@ if "live_option_chain" in st.session_state:
 
 else:
     st.info("Fetch the ATM option chain first.")
+    # =====================================
+# STOCK AND INDEX OPTIONS SCANNER
+# =====================================
+
+with tab5:
+    st.header("Stock & Index Options Scanner")
+
+    if st.session_state.kite_access_token:
+
+        if "stock_option_contracts" not in st.session_state:
+            st.session_state.stock_option_contracts = []
+
+        st.write(
+            "Select an index or NSE F&O stock "
+            "to analyse its option chain."
+        )
+
+        if st.button("Load Stock & Index Contracts"):
+            try:
+                instruments = kite.instruments("NFO")
+
+                contracts = [
+                    x for x in instruments
+                    if x.get("segment") == "NFO-OPT"
+                    and x.get("instrument_type") in ["CE", "PE"]
+                ]
+
+                st.session_state.stock_option_contracts = contracts
+
+                st.success(
+                    f"Loaded {len(contracts)} option contracts."
+                )
+
+            except Exception as e:
+                st.error(f"Contract loading failed: {e}")
+
+        contracts = st.session_state.stock_option_contracts
+
+        if contracts:
+            names = sorted(set(
+                x["name"] for x in contracts
+            ))
+
+            selected_name = st.selectbox(
+                "Select Index or Stock",
+                names
+            )
+
+            st.write("Selected:", selected_name)
+
+    else:
+        st.warning("Connect to Zerodha first.")
 
