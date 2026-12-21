@@ -914,3 +914,97 @@ if "live_option_chain" in st.session_state:
 else:
     st.info("Fetch the ATM option chain first.")
 
+# ==========================================
+# MINOTRA OPTIONS PRO V0.6
+# ADVANCED OPTIONS SIGNAL DASHBOARD
+# ==========================================
+
+st.divider()
+st.header("MINOTRA OPTIONS PRO V0.6 - Advanced Signals")
+
+if "live_option_chain" in st.session_state:
+    signal_data = st.session_state["live_option_chain"].copy()
+
+    required_columns = [
+        "Symbol", "Type", "LTP", "Change in OI",
+        "LTP Change", "Volume", "OI Signal",
+        "Spread %"
+    ]
+
+    if all(col in signal_data.columns for col in required_columns):
+
+        signal_data["Liquidity"] = (
+            signal_data["Volume"].fillna(0)
+        )
+
+        signal_data["Spread %"] = pd.to_numeric(
+            signal_data["Spread %"], errors="coerce"
+        )
+
+        signal_data["Signal Strength"] = (
+            signal_data["Change in OI"].abs()
+            * signal_data["LTP Change"].abs()
+        )
+
+        signal_data["Risk"] = signal_data["Spread %"].apply(
+            lambda x: "HIGH" if pd.isna(x) or x > 1
+            else "MODERATE" if x > 0.5
+            else "LOW"
+        )
+
+        bullish = len(signal_data[
+            signal_data["OI Signal"].isin(
+                ["LONG BUILDUP", "SHORT COVERING"]
+            )
+        ])
+
+        bearish = len(signal_data[
+            signal_data["OI Signal"].isin(
+                ["SHORT BUILDUP", "LONG UNWINDING"]
+            )
+        ])
+
+        total = len(signal_data)
+
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Bullish contracts", bullish)
+        c2.metric("Bearish contracts", bearish)
+        c3.metric("Contracts analysed", total)
+
+        if bullish > bearish:
+            st.success("Bullish activity is higher.")
+        elif bearish > bullish:
+            st.error("Bearish activity is higher.")
+        else:
+            st.info("Mixed or balanced market activity.")
+
+        st.subheader("Top 10 Options Opportunities")
+
+        ranked = signal_data.sort_values(
+            "Signal Strength", ascending=False
+        ).head(10)
+
+        st.dataframe(
+            ranked[
+                [
+                    "Symbol", "Type", "LTP",
+                    "LTP Change", "Change in OI",
+                    "Volume", "Spread %",
+                    "OI Signal", "Risk"
+                ]
+            ],
+            use_container_width=True
+        )
+
+        st.warning(
+            "Signals are preliminary indicators based on "
+            "two snapshots. They are not guaranteed predictions "
+            "or trading recommendations. Paper trading only."
+        )
+
+    else:
+        st.info("Required option-chain columns are missing.")
+
+else:
+    st.info("Fetch the ATM option chain first.")
+
