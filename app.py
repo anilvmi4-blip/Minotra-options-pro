@@ -941,7 +941,13 @@ if "live_option_chain" in st.session_state:
         signal_data["Spread %"] = pd.to_numeric(
             signal_data["Spread %"], errors="coerce"
         )
+        signal_data["Change in OI"] = pd.to_numeric(
+    signal_data["Change in OI"], errors="coerce"
+).fillna(0)
 
+signal_data["LTP Change"] = pd.to_numeric(
+    signal_data["LTP Change"], errors="coerce"
+).fillna(0)
         signal_data["Signal Strength"] = (
             signal_data["Change in OI"].abs()
             * signal_data["LTP Change"].abs()
