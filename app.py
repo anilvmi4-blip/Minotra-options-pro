@@ -945,21 +945,21 @@ if "live_option_chain" in st.session_state:
     signal_data["Change in OI"], errors="coerce"
 ).fillna(0)
 
-    signal_data["LTP Change"] = pd.to_numeric(
-    signal_data["LTP Change"], errors="coerce"
+        signal_data["LTP Change"] = pd.to_numeric(
+        signal_data["LTP Change"], errors="coerce"
 ).fillna(0)
-    signal_data["Signal Strength"] = (
+        signal_data["Signal Strength"] = (
          signal_data["Change in OI"].abs()
         * signal_data["LTP Change"].abs()
         )
 
-    signal_data["Risk"] = signal_data["Spread %"].apply(
+        signal_data["Risk"] = signal_data["Spread %"].apply(
             lambda x: "HIGH" if pd.isna(x) or x > 1
             else "MODERATE" if x > 0.5
             else "LOW"
         )
 
-    bullish = len(signal_data[
+        bullish = len(signal_data[
             signal_data["OI Signal"].isin(
                 ["LONG BUILDUP", "SHORT COVERING"]
             )
