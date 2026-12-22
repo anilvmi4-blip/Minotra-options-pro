@@ -953,7 +953,7 @@ if "live_option_chain" in st.session_state:
         * signal_data["LTP Change"].abs()
         )
 
-        signal_data["Risk"] = signal_data["Spread %"].apply(
+    signal_data["Risk"] = signal_data["Spread %"].apply(
             lambda x: "HIGH" if pd.isna(x) or x > 1
             else "MODERATE" if x > 0.5
             else "LOW"
