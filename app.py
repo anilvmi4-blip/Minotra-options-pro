@@ -1094,7 +1094,18 @@ with tab5:
 
                 st.write("Contracts in selected expiry:", len(chain))
 
-                if st.button("Fetch Live Option Chain", type="primary"):
+                auto_refresh = st.checkbox(
+                    "Auto-refresh option chain every 30 seconds",
+                    key="v08_auto_refresh"
+                )
+
+                if auto_refresh:
+                    st_autorefresh(
+                        interval=30000,
+                        key="v08_option_chain_refresh"
+                    )
+
+                if st.button("Fetch Live Option Chain", type="primary") or auto_refresh:
                     try:
                         symbols = [
                             "NFO:" + x["tradingsymbol"]
