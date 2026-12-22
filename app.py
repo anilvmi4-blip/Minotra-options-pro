@@ -1015,20 +1015,28 @@ else:
 # STOCK AND INDEX OPTIONS SCANNER
 # =====================================
 
+
 with tab5:
-    st.header("Stock & Index Options Scanner")
+    st.header("MINOTRA OPTIONS PRO V0.8 - Live Options Scanner")
 
-    if st.session_state.kite_access_token:
-
+    if not st.session_state.get("kite_access_token"):
+        st.warning("Connect to Zerodha first.")
+    else:
         if "stock_option_contracts" not in st.session_state:
             st.session_state.stock_option_contracts = []
 
+        if "stock_option_snapshots" not in st.session_state:
+            st.session_state.stock_option_snapshots = {}
+
+        if "stock_option_results" not in st.session_state:
+            st.session_state.stock_option_results = None
+
         st.write(
-            "Select an index or NSE F&O stock "
-            "to analyse its option chain."
+            "Select an NSE F&O stock or index, expiry and fetch "
+            "its live option-chain quotes."
         )
 
-        if st.button("Load Stock & Index Contracts"):
+        if st.button("Load / Refresh Stock & Index Contracts"):
             try:
                 instruments = kite.instruments("NFO")
 
@@ -1039,7 +1047,6 @@ with tab5:
                 ]
 
                 st.session_state.stock_option_contracts = contracts
-
                 st.success(
                     f"Loaded {len(contracts)} option contracts."
                 )
@@ -1051,16 +1058,175 @@ with tab5:
 
         if contracts:
             names = sorted(set(
-                x["name"] for x in contracts
+                x["name"] for x in contracts if x.get("name")
             ))
 
             selected_name = st.selectbox(
                 "Select Index or Stock",
-                names
+                names,
+                key="v08_selected_name"
             )
 
-            st.write("Selected:", selected_name)
+            selected_contracts = [
+                x for x in contracts
+                if x.get("name") == selected_name
+            ]
 
-    else:
-        st.warning("Connect to Zerodha first.")
+            expiries = sorted(set(
+                x["expiry"] for x in selected_contracts
+                if x.get("expiry") is not None
+            ))
 
+            if expiries:
+                expiry = st.selectbox(
+                    "Select Expiry",
+                    expiries,
+                    format_func=lambda x: x.strftime("%d-%b-%Y")
+                    if hasattr(x, "strftime") else str(x),
+                    key="v08_selected_expiry"
+                )
+
+                chain = [
+                    x for x in selected_contracts
+                    if x.get("expiry") == expiry
+                ]
+
+                st.write("Contracts in selected expiry:", len(chain))
+
+                if st.button("Fetch Live Option Chain", type="primary"):
+                    try:
+                        symbols = [
+                            "NFO:" + x["tradingsymbol"]
+                            for x in chain
+                        ]
+
+                        quote_data = {}
+
+                        for start in range(0, len(symbols), 200):
+                            batch = symbols[start:start + 200]
+                            quote_data.update(kite.quote(batch))
+
+                        rows = []
+
+                        for contract in chain:
+                            key = "NFO:" + contract["tradingsymbol"]
+                            q = quote_data.get(key, {})
+
+                            rows.append({
+                                "Symbol": contract["tradingsymbol"],
+                                "Strike": float(contract["strike"]),
+                                "Type": contract["instrument_type"],
+                                "LTP": q.get("last_price", 0),
+                                "Volume": q.get("volume", 0),
+                                "OI": q.get("oi", 0),
+                                "Expiry": str(expiry)
+                            })
+
+                        df = pd.DataFrame(rows)
+
+                        snapshot_key = (
+                            selected_name + "_" + str(expiry)
+                        )
+
+                        previous = st.session_state.stock_option_snapshots.get(
+                            snapshot_key
+                        )
+
+                        if previous is not None:
+                            df = df.merge(
+                                previous[
+                                    ["Symbol", "OI", "LTP"]
+                                ].rename(columns={
+                                    "OI": "Previous OI",
+                                    "LTP": "Previous LTP"
+                                }),
+                                on="Symbol",
+                                how="left"
+                            )
+
+                            df["Change in OI"] = (
+                                df["OI"] - df["Previous OI"]
+                            ).fillna(0)
+
+                            df["LTP Change"] = (
+                                df["LTP"] - df["Previous LTP"]
+                            ).fillna(0)
+
+                        else:
+                            df["Change in OI"] = 0
+                            df["LTP Change"] = 0
+
+                        st.session_state.stock_option_snapshots[
+                            snapshot_key
+                        ] = df[["Symbol", "OI", "LTP"]].copy()
+
+                        st.session_state.stock_option_results = df
+
+                        st.success(
+                            f"Fetched {len(df)} option contracts."
+                        )
+
+                        if previous is None:
+                            st.info(
+                                "First snapshot saved. Fetch again later "
+                                "to calculate OI and price changes."
+                            )
+
+                    except Exception as e:
+                        st.error(f"Live option-chain fetch failed: {e}")
+
+                result = st.session_state.stock_option_results
+
+                if result is not None:
+                    st.subheader("Live Option Chain")
+
+                    ce = result[result["Type"] == "CE"].copy()
+                    pe = result[result["Type"] == "PE"].copy()
+
+                    st.subheader("CALL OPTIONS (CE)")
+                    st.dataframe(
+                        ce.sort_values("Strike"),
+                        use_container_width=True
+                    )
+
+                    st.subheader("PUT OPTIONS (PE)")
+                    st.dataframe(
+                        pe.sort_values("Strike"),
+                        use_container_width=True
+                    )
+
+                    st.subheader("Market Activity Summary")
+
+                    bullish = len(result[
+                        (result["Change in OI"] > 0)
+                        & (result["LTP Change"] > 0)
+                    ])
+
+                    bearish = len(result[
+                        (result["Change in OI"] > 0)
+                        & (result["LTP Change"] < 0)
+                    ])
+
+                    c1, c2, c3 = st.columns(3)
+                    c1.metric("Positive OI + Price", bullish)
+                    c2.metric("Positive OI + Falling Price", bearish)
+                    c3.metric("Contracts analysed", len(result))
+
+                    st.caption(
+                        "These are preliminary price/OI combinations, "
+                        "not guaranteed trading signals."
+                    )
+
+                    st.warning(
+                        "Paper trading only. OI changes are measured "
+                        "between your two snapshots, not exchange-provided "
+                        "intraday OI changes."
+                    )
+
+            else:
+                st.warning("No expiry dates found for this selection.")
+
+        else:
+            st.info(
+                "Tap Load / Refresh Stock & Index Contracts first."
+            )
