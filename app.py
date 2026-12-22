@@ -6,6 +6,7 @@
 import streamlit as st
 import pandas as pd
 from kiteconnect import KiteConnect
+from streamlit_autorefresh import st_autorefresh
 
 # ==========================================
 # MINOTRA OPTIONS PRO - VERSION 0.4
