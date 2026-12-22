@@ -959,7 +959,7 @@ if "live_option_chain" in st.session_state:
             else "LOW"
         )
 
-        bullish = len(signal_data[
+    bullish = len(signal_data[
             signal_data["OI Signal"].isin(
                 ["LONG BUILDUP", "SHORT COVERING"]
             )
