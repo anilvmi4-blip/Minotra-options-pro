@@ -959,49 +959,46 @@ if "live_option_chain" in st.session_state:
             else "LOW"
         )
 
-        bullish = len(signal_data[
-            signal_data["OI Signal"].isin(
-                ["LONG BUILDUP", "SHORT COVERING"]
+        ce_data = signal_data[signal_data["Type"] == "CE"].copy()
+        pe_data = signal_data[signal_data["Type"] == "PE"].copy()
+
+        st.subheader("CALL OPTIONS (CE)")
+        st.write("Call contracts analysed:", len(ce_data))
+
+        if not ce_data.empty:
+            ce_ranked = ce_data.sort_values(
+                "Signal Strength", ascending=False
+            ).head(5)
+
+            st.dataframe(
+                ce_ranked[
+                    ["Symbol", "LTP", "LTP Change",
+                     "Change in OI", "OI Signal", "Risk"]
+                ],
+                use_container_width=True
             )
-        ])
-
-        bearish = len(signal_data[
-            signal_data["OI Signal"].isin(
-                ["SHORT BUILDUP", "LONG UNWINDING"]
-            )
-        ])
-
-        total = len(signal_data)
-
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Bullish contracts", bullish)
-        c2.metric("Bearish contracts", bearish)
-        c3.metric("Contracts analysed", total)
-
-        if bullish > bearish:
-            st.success("Bullish activity is higher.")
-        elif bearish > bullish:
-            st.error("Bearish activity is higher.")
         else:
-            st.info("Mixed or balanced market activity.")
+            st.info("No Call contracts available.")
 
-        st.subheader("Top 10 Options Opportunities")
+        st.divider()
 
-        ranked = signal_data.sort_values(
-            "Signal Strength", ascending=False
-        ).head(10)
+        st.subheader("PUT OPTIONS (PE)")
+        st.write("Put contracts analysed:", len(pe_data))
 
-        st.dataframe(
-            ranked[
-                [
-                    "Symbol", "Type", "LTP",
-                    "LTP Change", "Change in OI",
-                    "Volume", "Spread %",
-                    "OI Signal", "Risk"
-                ]
-            ],
-            use_container_width=True
-        )
+        if not pe_data.empty:
+            pe_ranked = pe_data.sort_values(
+                "Signal Strength", ascending=False
+            ).head(5)
+
+            st.dataframe(
+                pe_ranked[
+                    ["Symbol", "LTP", "LTP Change",
+                     "Change in OI", "OI Signal", "Risk"]
+                ],
+                use_container_width=True
+            )
+        else:
+            st.info("No Put contracts available.")
 
         st.warning(
             "Signals are preliminary indicators based on "
