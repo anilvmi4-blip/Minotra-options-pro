@@ -1149,15 +1149,56 @@ with tab5:
                             if q is None:
                                 continue
 
-                            rows.append({
-                                "Symbol": contract["tradingsymbol"],
-                                "Strike": float(contract["strike"]),
-                                "Type": contract["instrument_type"],
-                                "LTP": q.get("last_price", 0),
-                                "Volume": q.get("volume", 0),
-                                "OI": q.get("oi", 0),
-                                "Expiry": str(expiry)
-                            })
+                bid = (
+                    (q.get("depth") or {}).get("buy")
+                    or [{}]
+                )[0].get("price")
+
+                ask = (
+                    (q.get("depth") or {}).get("sell")
+                    or [{}]
+                )[0].get("price")
+
+                prev_close = (
+                    q.get("ohlc") or {}
+                ).get("close")
+
+                ltp = q.get("last_price", 0)
+
+                price_change = (
+                    ltp - prev_close
+                    if prev_close is not None
+                    else None
+                )
+
+                change_pct = (
+                    (ltp - prev_close) / prev_close * 100
+                    if prev_close
+                    else None
+                )
+
+                spread = (
+                    ask - bid
+                    if ask is not None
+                    and bid is not None
+                    else None
+                )
+
+                rows.append({
+                    "Symbol": contract["tradingsymbol"],
+                    "Strike": float(contract["strike"]),
+                    "Type": contract["instrument_type"],
+                    "LTP": ltp,
+                    "Previous Close": prev_close,
+                    "Price Change": price_change,
+                    "Change %": change_pct,
+                    "Bid": bid,
+                    "Ask": ask,
+                    "Spread": spread,
+                    "Volume": q.get("volume", 0),
+                    "OI": q.get("oi", 0),
+                    "Expiry": str(expiry)
+                })
 
                         df = pd.DataFrame(rows)
 
