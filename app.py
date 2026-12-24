@@ -1118,11 +1118,36 @@ with tab5:
                             batch = symbols[start:start + 200]
                             quote_data.update(kite.quote(batch))
 
+                        missing_quotes = [
+                            s for s in symbols
+                            if s not in quote_data
+                        ]
+
+                        if missing_quotes:
+                            st.warning(
+                                f"{len(missing_quotes)} quotes unavailable."
+                            )
+
+                        if not any(s in quote_data for s in symbols):
+                            st.error("No option quotes received.")
+                            st.stop()
+
+                        fetch_time = pd.Timestamp.now(
+                            tz="Asia/Kolkata"
+                        ).strftime("%d-%m-%Y %I:%M:%S %p")
+
+                        st.caption(
+                            f"Last successful fetch: {fetch_time} IST"
+                        )
+
                         rows = []
 
                         for contract in chain:
                             key = "NFO:" + contract["tradingsymbol"]
-                            q = quote_data.get(key, {})
+                            q = quote_data.get(key)
+
+                            if q is None:
+                                continue
 
                             rows.append({
                                 "Symbol": contract["tradingsymbol"],
