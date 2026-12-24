@@ -1140,66 +1140,65 @@ with tab5:
                             f"Last successful fetch: {fetch_time} IST"
                         )
 
-            rows = []
+                        rows = []
 
-            for contract in chain:
-                key = "NFO:" + contract["tradingsymbol"]
-                q = quote_data.get(key)
+                        for contract in chain:
+                            key = "NFO:" + contract["tradingsymbol"]
+                            q = quote_data.get(key)
 
-                if q is None:
-                    continue
+                            if q is None:
+                                continue
 
-                bid = (
-                    (q.get("depth") or {}).get("buy")
-                    or [{}]
-                )[0].get("price")
+                            bid = (
+                                (q.get("depth") or {}).get("buy")
+                                or [{}]
+                            )[0].get("price")
 
-                ask = (
-                    (q.get("depth") or {}).get("sell")
-                    or [{}]
-                )[0].get("price")
+                            ask = (
+                                (q.get("depth") or {}).get("sell")
+                                or [{}]
+                            )[0].get("price")
 
-                prev_close = (
-                    q.get("ohlc") or {}
-                ).get("close")
+                            prev_close = (
+                                q.get("ohlc") or {}
+                            ).get("close")
 
-                ltp = q.get("last_price", 0)
+                            ltp = q.get("last_price", 0)
 
-                price_change = (
-                    ltp - prev_close
-                    if prev_close is not None
-                    else None
-                )
+                            price_change = (
+                                ltp - prev_close
+                                if prev_close is not None
+                                else None
+                            )
 
-                change_pct = (
-                    (ltp - prev_close) / prev_close * 100
-                    if prev_close
-                    else None
-                )
+                            change_pct = (
+                                (ltp - prev_close) / prev_close * 100
+                                if prev_close
+                                else None
+                            )
 
-                spread = (
-                    ask - bid
-                    if ask is not None
-                    and bid is not None
-                    else None
-                )
+                            spread = (
+                                ask - bid
+                                if ask is not None
+                                and bid is not None
+                                else None
+                            )
 
-                rows.append({
-                    "Symbol": contract["tradingsymbol"],
-                    "Strike": float(contract["strike"]),
-                    "Type": contract["instrument_type"],
-                    "LTP": ltp,
-                    "Previous Close": prev_close,
-                    "Price Change": price_change,
-                    "Change %": change_pct,
-                    "Bid": bid,
-                    "Ask": ask,
-                    "Spread": spread,
-                    "Volume": q.get("volume", 0),
-                    "OI": q.get("oi", 0),
-                    "Expiry": str(expiry)
-                })
-
+                            rows.append({
+                                "Symbol": contract["tradingsymbol"],
+                                "Strike": float(contract["strike"]),
+                                "Type": contract["instrument_type"],
+                                "LTP": ltp,
+                                "Previous Close": prev_close,
+                                "Price Change": price_change,
+                                "Change %": change_pct,
+                                "Bid": bid,
+                                "Ask": ask,
+                                "Spread": spread,
+                                "Volume": q.get("volume", 0),
+                                "OI": q.get("oi", 0),
+                                "Expiry": str(expiry)
+                            })
                         df = pd.DataFrame(rows)
 
                         snapshot_key = (
