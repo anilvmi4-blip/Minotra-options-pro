@@ -1140,14 +1140,14 @@ with tab5:
                             f"Last successful fetch: {fetch_time} IST"
                         )
 
-                        rows = []
+            rows = []
 
-                        for contract in chain:
-                            key = "NFO:" + contract["tradingsymbol"]
-                            q = quote_data.get(key)
+            for contract in chain:
+                key = "NFO:" + contract["tradingsymbol"]
+                q = quote_data.get(key)
 
-                            if q is None:
-                                continue
+                if q is None:
+                    continue
 
                 bid = (
                     (q.get("depth") or {}).get("buy")
